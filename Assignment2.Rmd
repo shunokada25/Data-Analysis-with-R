@@ -1,0 +1,521 @@
+---
+title: "Assignment2"
+author: "Shun Okada"
+date: "2026-10-26"
+output:
+  html_document:
+    df_print: paged
+    toc: true
+    toc_float:
+      collapsed: false
+      smooth_scroll: true
+    toc_depth: 3
+    number_sections: true
+    theme: readable
+    highlight: tango
+  pdf_document:
+    toc: true
+    toc_depth: '3'
+output_file: "Assignment-2-Shun-Okada"
+editor_options:
+  markdown:
+    wrap: sentence
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Setup
+
+The data for this assignment come from the EEG supplements published by [Teicher et al. (2023)](https://doi.org/10.1371/journal.pone.0273269).
+
+First, loading the tidyverse library is needed to start working:
+
+```{r ,eval=FALSE}
+library(tidyverse)
+```
+
+```{r,include=FALSE}
+library(tidyverse)
+```
+
+In the previous assignment, I used my long dataset format to show the descriptives.
+To show it here, I saved this Long cleaned dataset format and loaded it into a new file for the APA-7 table descriptive task (2nd Assignment for the course).
+
+This chunk shows how I saved the data frame as a CSV on my computer.
+This happened at the end of the previous Assignment.
+
+```{r, eval=FALSE}
+write.csv(Long_Data,
+          "data/Long_Data.csv",
+          row.names = FALSE)
+```
+
+Now I can use this directory to load the data frame into a new R script and a new Markdown file to work without the history of the data cleaning from Assignment 1:
+
+Using this Long format, I created a separate data frame for each descriptive statistic I wanted to share: the Mean (SD) and the Median [min-max].
+This was calculated for the alpha and beta power bands, in the occipital and frontal regions, with open and closed eyes, and pre- and post-LED treatments.
+
+In addition, I will present descriptive statistics for LED usage percentage, mean (SD), and Median [Min-Max] across subjects in this study (N = 20).
+
+# Loading Data frame
+
+I loaded the cleaned file from the data folder created by Assignment 1.
+
+```{r, eval=FALSE}
+Long_Data <- read_csv("data/Long_Data.csv")
+```
+
+```{r, include=FALSE}
+Long_Data <- read_csv("data/Long_Data.csv")
+```
+
+Here, I used `group_by()` with the variables Region, Band, Condition, and Status to calculate mean power for each group across all participants (N = 20).
+
+A group, for example, can be (1) Frontal (2) Alpha (3) Open eyes (4) pre-treatment, corresponding exactly to the (1) Region, (2) Band, (3) Condition, and (4) Status logic.
+
+I used:
+
+- `summarize()` to calculate summary statistics for each group
+
+- `across()` to apply the calculations to the Power column
+
+- and `~ paste0` to combine the mean and SD into one formatted value
+
+- Finally, I rounded the numbers to 2 decimal places for better visualization.
+  Finally, I wanted to show the N contributed for each calculation - same N for each group.
+
+
+```{r, eval=FALSE}
+Mean_SD_Long <- Long_Data |>
+  group_by(Region, Band, Condition, Status) |>
+  summarize(
+    across(
+      .col = Power,
+      .fns = ~ paste0(
+        round(mean(.x), 2),
+        " (",
+        round(sd(.x), 2),
+        ")"
+      )
+    ),
+    N = n()
+  )
+```
+
+```{r, include=FALSE}
+Mean_SD_Long <- Long_Data |>
+  group_by(Region, Band, Condition, Status) |>
+  summarize(
+    across(
+      .col = Power,
+      .fns = ~ paste0(
+        round(mean(.x), 2),
+        " (",
+        round(sd(.x), 2),
+        ")"
+      )
+    ),
+    N = n()
+  )
+```
+In the previous assignment I mentioned that out of the 22 subjects participated in the study, there were 2 participants who has only open eyes conditions.
+
+My data (`Long_Data`) contain only the 20 participants that have both open and closed eyes conditions.
+
+
+# Goal
+
+My goal is to organize this data hierarchically so it will be visually easier to look at and see clearly all the comparisons in the data:
+
+- Alpha vs Beta
+
+- Frontal vs Occipital
+
+- Open vs Closed eyes
+
+- Pre vs Post treatment
+
+And all the sub-comparisons with these, like:
+
+- Frontal Alpha vs Occipital Alpha
+
+- Pre-Alpha vs Post-Alpha
+
+- Pre Frontal Alpha vs Post Occipital Beta
+
+and so on with all the possible combination available.
+
+For this, I can't be satisfied merely with a regular table showing the mean and SD like I have right now in `Mean_SD_Long`.
+I need a hierarchical structure so whoever examines this table can immediately compare whatever interests them in this regard.
+
+In general, I tried to imagine and visualize how I want my final table to look before starting to code.
+
+I came up with this - manually designed - table:
+
+And the goal is to convert my dataframes to make it look like this by a reproducable code - and finally to make it a good APA-7 style table.
+
+*Values are just for illustration*
+
+```
+Region      Band   Condition
+                               pre     post
+
+                                  Mean(SD)
+Frontal
+            Alpha  Closed       5(2)      7(3)
+                   Open         8(3)      10(4)
+
+            Beta   Closed       3(4)      5(1)
+                   Open         2(1)      1(0.1)
+
+Occipital
+            Alpha  Closed       5(1)      7(5)
+                   Open         8(2)      10(7)
+
+            Beta   Closed       3(1)      5(2)
+                   Open         2(3)      1(1)
+
+```
+
+In addition to the Mean and Standard deviation, I also want to show the median, minimum, and maximum to give a sense of the variability and the range across participants, regions, power bands, and conditions.
+
+Finally, the final outcome will include a second seperate table presenting the LED treatment descriptives.
+
+## Starting Point
+
+The starting point of how my data frame looked before my work on it:
+
+```{r}
+Mean_SD_Long
+```
+
+# Mean (SD)
+
+1)  The first step toward my goal is to create a new data frame for the table I want from `Mean_SD_Long`. I used `ungroup()` to remove any previous grouping so I could work with the entire data frame from the beggining, and `pivot_wider()` to create separate columns for pre and post, allowing me to compare the Power values.
+
+```{r}
+Mean_SD_Table <- Mean_SD_Long |>
+  ungroup() |>
+  pivot_wider(
+    names_from = Status,
+    values_from = c(Power)
+  )
+```
+
+2)  Then, arranging it using `arrange()` to make sure , it will be in the order and logic I want it to be:
+
+```{r}
+Mean_SD_Table <- Mean_SD_Table |>
+  arrange(Region, Band, Condition)
+
+```
+
+3)  Now I want that in the table each variable (e.g., Frontal or Alpha) will be shown only once and not every time in each row (see my manual example in the "Goal" section) - this makes it look more hierarchical.
+
+Just for reference this is how it currently looks like:
+
+```{r}
+Mean_SD_Table
+```
+
+This repetition makes the table look too dense and unreadable.
+
+To do this, I searched with Large Language Models for a function and a way to do it.
+I got to the solution using `mutate()`, `replace()`, and `duplicated()` to identify repeated Region (Frontal & Occipital) and Power Band (Alpha & Beta) values and replace them with empty strings, so each label appears only once while keeping all rows and numerical values unchanged.
+
+```{r}
+Mean_SD_Table_2 <- Mean_SD_Table |>
+  mutate(
+    Band = replace(Band, duplicated(paste0(Region, Band)), ""),
+    Region = replace(Region, duplicated(Region), "")
+  )
+```
+
+4)  I wanted to add a header above the power values so it's clear what the values under the section represent (in this case, the Mean and Standard Deviation).
+
+I couldn't find a `tidyverse` function that merges cells, so I used the logic we learned in class for using the `\u00A0` as spaces.
+I used `paste0` and `strrep` to create and repeat spaces until it looked like what I wanted in the final APA table, so the header is exactly between the pre and post, since both variables indicate mean and SD.
+
+I made all this to avoid writing Mean (SD) twice, once for the pre and another time for the pst treatment.
+This way, the table will look neat and visually good, representing both variables under one header.
+
+The logic was to "push" the "Mean" toward the right under the pre variable, and "push" the "(SD) into the left as it under the pst variable.
+
+```{r}
+Mean_SD_Table_2 <- Mean_SD_Table_2 |>
+  add_row(
+    pre = paste0(strrep("\u00A0", 25), "Mean"),
+    pst = paste0("(SD)", strrep("\u00A0", 25)),
+    .before = 1
+  )
+```
+
+5)  Finally, I ordered the columns the way I like. So Region comes first, then within each region I have the power bands, within each power band the condition, and then for each condition I have the power value.
+
+I piped it into a rename function so I can change the `pre` and `pst` names to more informative names for the final APA table.
+
+```{r}
+Mean_SD_Table_2 <- Mean_SD_Table_2 |>
+  select(Region, Band, Condition, pre, pst, N) |>
+  rename(`Power Before` = pre,
+         `Power After` = pst)
+```
+
+# Median [Minimun - Maximum]
+
+Here, I repeat everything I did, using the same logic as in the Mean(SD) section.
+The only thing that changes is the calculations, which are the median, minimum, and maximum values for each condition.
+
+1)  So this is the main part that changed. Instead of calculating the mean and Standard Deviation, I calculated the Median, minimum, and maximum across all observations in each condition.
+
+```{r, include=FALSE}
+Median_Long <- Long_Data |>
+  group_by(Region, Band, Condition, Status) |>
+  summarize(
+    across(
+      .col = Power,
+      .fns = ~ paste0(
+        round(median(.x), 2),
+        " [",
+        round(min(.x), 2),
+        " - ",
+        round(max(.x),2),
+        "]"
+      )
+    ),
+    N = n()
+  )
+
+```
+
+From now on, I will present the code chunks which follow exactly the logic from the Mean table preparation - the only thing I changed is the variable names so they will be assigned to the Median.
+
+2)
+
+```{r}
+Median_Table <- Median_Long |>
+  ungroup() |>
+  pivot_wider(
+    names_from = Status,
+    values_from = c(Power)
+  )
+```
+
+3)
+
+```{r}
+Median_Table <- Median_Table |>
+  arrange(Region, Band, Condition)
+```
+
+```{r}
+Median_Table_2 <- Median_Table |>
+  mutate(
+    Band = replace(Band, duplicated(paste0(Region, Band)), ""),
+    Region = replace(Region, duplicated(Region), "")
+  )
+```
+
+4)
+
+```{r}
+Median_Table_2 <- Median_Table_2 |>
+  add_row(
+    pre = paste0(strrep("\u00A0", 25), "Median"),
+    pst = paste0("[Min - Max]", strrep("\u00A0", 25)),
+    .before = 1
+  )
+```
+
+5)
+
+```{r}
+Median_Table_2 <- Median_Table_2 |>
+  select(Region, Band, Condition, pre, pst, N) |>
+  rename(`Power Before` = pre,
+         `Power After` = pst)
+```
+
+## Combine Mean & Median
+
+Now that I have `Mean_SD_Table_2` and `Median_Table_2`, I can combine them into one data frame to prepare it for conversion to an APA-style table.
+To combine them, I used `bind_row`.
+
+```{r}
+Mean_Median_Table <- bind_rows(
+  "Mean_SD" = Mean_SD_Table_2,
+  "Median [Min-Max]" = Median_Table_2
+)
+```
+
+Now my tables follow the structure I introduced at the beginning and are ready to be APA 7-style tables, as I imagined.
+
+```{r}
+Mean_Median_Table
+```
+
+# LED Descriptives
+
+Because the values and types of descriptives I want to show also consider LED treatment usage in percentage, they don't really fit in the same table as the power values.
+If I tried to do it, it looked weird and unclear.
+For this reason, I separated it into a second table showing the Mean (SD) and median LED usage.
+
+1)  First, I calculated the Mean(SD) and Median [Min-Max] for the values across subjects, as I did in the first table. *LED Mean (SD):*
+
+```{r}
+LED_Usage_Mean <- Long_Data |>
+  distinct(SUBJ, Per_Use) |>
+  summarize(
+    across(
+      .cols = Per_Use,
+      .fns = ~ paste0(
+        round(mean(.x), 2),
+        " (",
+        round(sd(.x), 2),
+        ")"
+      )
+    ),
+    N = n()
+  )
+```
+
+*LED Median [Min-Max]:*
+
+```{r}
+
+# LED Median
+LED_Usage_Median <- Long_Data |>
+  distinct(SUBJ, Per_Use) |>
+  summarize(
+    across(
+      .col = Per_Use,
+      .fns = ~ paste0(
+        round(median(.x), 2),
+        " [",
+        round(min(.x), 2),
+        " - ",
+        round(max(.x),2),
+        "]"
+      )
+    ),
+    N = n()
+  )
+```
+
+2)  I combined them together into one dataframe, keeping only one column representing the N.
+
+```{r}
+# Combine Mean an Median.
+LED_Usage_Table <- LED_Usage_Mean |>
+  bind_cols(LED_Usage_Median |> select(-N))
+```
+
+This combination gave new random names to the columns, therefore, I continued to the next code chunk...
+
+and renamed the columns to make them informative about what the values represent:
+
+```{r}
+LED_Usage_Table <- LED_Usage_Table |>
+  rename(
+    `Mean (SD)` = Per_Use...1,
+    `Median [Min-Max]` = Per_Use...3
+  )
+```
+
+3)  And ordered the variable in the way I want using `relocate`
+
+```{r}
+LED_Usage_Table <- LED_Usage_Table |>
+  relocate(`Mean (SD)`, `Median [Min-Max]`, N)
+```
+
+And now also the LED usage table is ready to be converted into a APA-7 style table.
+
+```{r}
+LED_Usage_Table
+```
+
+# APA Tables
+
+First of all - the relevant libraries for creating an APA-7 style table need to be loaded:
+
+```{r, eval=FALSE}
+library(flextable)
+library(rempsyc)
+```
+
+```{r, include=FALSE}
+library(flextable)
+library(rempsyc)
+```
+
+In this stage I have all the dataframes relevant for making them APA tables
+
+starting with the table `Mean_Median_Table` which includes the Mean(SD) and the Median[Min-Max] power values:
+
+Create the 1st APA table
+
+```{r}
+APA_Table_Final <- Mean_Median_Table |>
+  ungroup() |>
+  nice_table(
+    title = c("Table 1", "EEG Power - Before & After LED Treatment"),
+    note = "EEG power is reported as M (SD) and Median [Min–Max].
+            N = number of participants.
+            Power Before and Power After refer to measurements before and after LED treatment.",
+    spacing = 0.95
+  )
+```
+
+To make this table visually better I asked a language model how to add a horizontal line under the headers (Mean (SD) and Median [Min - Max]).
+
+It recommended to use the hline() function from the flextable package.
+This function adds a horizontal line below selected rows (i) and across specified columns (j).
+
+For rows, I chose the first one for Mean (SD).
+To find the Median [Min - Max], I counted the rows of the Mean (SD) tables using `nrows()` and added one so it would find the correct row containing the Median [Min - Max].
+
+```{r}
+APA_Table_Final <- APA_Table_Final |>
+  flextable::hline(
+    i = c(1, nrow(Mean_SD_Table_2) + 1),
+    j = c("Power Before", "Power After")
+  )
+```
+
+And `LED_Usage_Table` is the data frame containing the LED descriptives:
+
+Create the 2nd APA table
+
+```{r}
+APA_Table_LED <- LED_Usage_Table |>
+  ungroup() |>
+  nice_table(
+    title = c("Table 2", "LED Usage Descriptive Statistics"),
+    note = "LED usage is reported as M (SD) and Median [Min–Max].
+            LED usage represents the percentage of treatment used during the treatment period.
+            N = number of participants.",
+    spacing = 0.95
+  )
+```
+
+For both tables, I edited the Table index and title and added relevant notes for the reader.
+
+# Export to word
+
+Finally, I exported the tables to a Word file.
+
+```{r, eval=FALSE}
+print(APA_Table_Final, preview = "docx")
+print(APA_Table_LED, preview = "docx")
+```
+
+Next, I will save the files, export them to PDF, and upload them separately as part of the assignment requirements.
+
+# Data source
+
+Teicher, M. H., Bolger, E., Garcia, L. C. H., Hafezi, P., Weiser, L. P., McGreenery, C. E., Khan, A., & Ohashi, K. (2023). Bright light therapy and early morning attention, mathematical performance, electroencephalography and brain connectivity in adolescents with morning sleepiness. *PLOS ONE, 18*(8), e0273269. https://doi.org/10.1371/journal.pone.0273269
+
+The EEG recordings come from [S6 Data, eyes open](https://doi.org/10.1371/journal.pone.0273269.s007) and [S7 Data, eyes closed](https://doi.org/10.1371/journal.pone.0273269.s008).

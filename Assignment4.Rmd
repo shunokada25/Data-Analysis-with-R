@@ -1,0 +1,226 @@
+---
+title: "Assignment 4"
+author: "Shun Okada"
+date: "2026-12-18"
+output:
+  html_document:
+    df_print: paged
+    toc: true
+    toc_float:
+      collapsed: false
+      smooth_scroll: true
+    toc_depth: 3
+    number_sections: false
+    theme: readable
+    highlight: tango
+  pdf_document:
+    toc: true
+    toc_depth: 3
+editor_options:
+  markdown:
+    wrap: sentence
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Agentic AI Use
+
+This Markdown file shows my process for visualizing my data and research questions for the Data Analysis in R course.
+For the visualizations, I used the help of an agentic AI assistant, Codex (ChatGPT) to write the R script.
+I prompted it with the figures I imagined and the way I wanted to visualize them.
+
+All the figures were my ideas.
+I decided what the x-axis would be, what the y-axis would be, what the points would represent, and what statistical test I would use.
+And a lot of the decisions I made afterward were about the design, the colors, and the shapes.
+
+A design choice, for example, ChatGPT added the eye conditions to both the legend and the panel titles.
+I asked it to remove the duplicated panel titles and keep them only in the legend, and this is to make the figure look cleaner and neater.
+ChatGPT helped me write the code and refine the figures for this purpose.
+
+I also asked Codex to add the figures from the PDFs I manually saved in the R script to this specific Markdown file.
+
+## Suggestions I accepted
+
+In general, alpha power may have a higher amplitude than beta power, and power values can vary substantially between participants. Sometimes, very high alpha amplitudes can represent real physiological data and not an outlier.
+I wanted to examine proportional differences in power so I could visualize and compare alpha and beta across conditions and individuals more clearly.
+So I asked ChatGPT how can I make the power values more comparable.
+What I ended up using after discussing this with ChatGPT was a log~2~ transformation of the power values.
+
+After I finished all three figures, I realized that the font was different, the size was different, and the logic of how each figure looked was different.
+So I asked the agentic AI to make the fonts, sizes, and legend positions consistent across my three figures.
+
+Although this is at the beginning of my script, right after loading `tidyverse`, it was actually one of the last things I did.
+Here is part of the theme I used for all three figures.
+
+```{r shared-theme, eval=FALSE}
+# Install once if needed for the full script.
+# install.packages(c("tidyverse", "ggh4x"))
+library(tidyverse)
+
+Figure_Theme <- theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(size = 15, face = "bold"),
+    axis.title = element_text(size = 12),
+    legend.position = "bottom"
+  )
+```
+
+## What I rejected
+
+I also noticed that Codex provided me with a script with many verification steps, like checking for missing data or invalid values.
+As the person who knows the data well, I knew I didn't have any missing data points or invalid values.
+So I asked the chat to delete these lines of code, which were taking up maybe half of the whole script and made it hard to read and comprehend.
+
+For example, Codex added this check before running the Welch *t*-test:
+```{r, eval=FALSE}
+
+    test_result <- if (length(increase_use) >= 2 && length(decrease_use) >= 2) {
+      tryCatch(t.test(increase_use, decrease_use, var.equal = FALSE),
+               error = \(error) NULL)
+    } else {
+      NULL
+    }
+```
+
+This code chunk checks that both groups have enough participants for the statistical test.
+Because the groups in my current data have enough participants and the tests run successfully, I decided this extra check isn't necessary for my analysis.
+
+The check is not present in the current R script, I attached it to the markdown as an example of unnecessary things Codex added that I wouldn't necessarily use if I were to write the code alone.
+
+
+## Code Inspections
+
+I made sure I could read and understand the code before accepting it.
+If I didn't understand something specific, I would ask the chat to clarify the use or the syntax of that line of code.
+I did this even if the figure looks exactly the way you wanted it to look.
+
+# Background
+
+I used the eyes-open and eyes-closed EEG data published by [Teicher et al. (2023)](https://doi.org/10.1371/journal.pone.0273269).
+
+Let's start with a very brief background about the structure of my data.
+I have data from before and after LED treatment.
+At each time point, I have EEG recordings with either open or closed eyes.
+For each measurement, I have two frequency bands, alpha and beta.
+Each frequency band is measured in either the frontal or occipital region.
+
+So, for example, one condition can be alpha power in the occipital region with open eyes.
+For this same condition, I have a power value before and after treatment for each of the 20 participants.
+And altogether I have eight conditions.
+
+## Research Questions
+
+In this project I had two main research questions.
+
+1. How does EEG activity in the alpha and beta bands change after LED treatments?
+2. Can individual differences in power still be observed across the two recordings, before and after treatment?
+
+# Figures
+
+At the bottom of each figure I added a written legend.
+I wanted the figures to be as self-explanatory as possible, so whoever looks at a figure can understand it without going back to this Markdown or, in another situation, having to read the paper.
+
+## Figure 1. Proportional change in EEG power
+
+This figure addresses my first question.
+The y-axis shows the eight conditions.
+For example, the blue triangles in the first row represent alpha power in the frontal region with eyes closed.
+
+```{r figure-1, echo=FALSE, out.width="100%", fig.alt="EEG power change for 20 participants in each of eight conditions. Points to the left of zero show decreases and points to the right show increases."}
+knitr::include_graphics("assignment4-figures/figure-1.png")
+```
+
+The x-axis shows the difference in power between post-treatment and pre-treatment, after the log~2~ transformation.
+In my data frame `Paired_Data`, `pre` and `pst` are the power values for the same participant in the same condition, before and after treatment.
+
+```{r proportional-change, eval=FALSE}
+Figure_1_Data <- Paired_Data |>
+  mutate(Log2_Ratio = log2(pst) - log2(pre))
+```
+
+With this transformation, a post-minus-pre difference represents the log~2~ of the post-to-pre ratio.
+So a value of 0 means that the post- and pre-treatment power values were the same, `1` means that power doubled, and `-1` means that power was halved.
+
+Now, if you look at the first row, the black diamond shows that, on average, alpha power increased.
+But if you look at the participants, 10 showed an increase and 10 showed a decrease.
+For occipital alpha with open eyes (the sixth row), 13 showed an increase and 7 showed a decrease.
+
+This figure suggests that there was a change associated with the LED treatment, however the direction of the change wasn't consistent across participants.
+
+Additionally, this figure does not provide any information about who were the participants that show increase or decrease in power in these conditions, and for this I created Figure 2.
+
+## Figure 2. LED use and direction of EEG power change
+
+My first research question led me to a sub-question.
+Did the participants who showed an increase use the LED more than the participants who showed a decrease?
+
+So to answer this sub-question, I created a box plot.
+
+```{r figure-2, echo=FALSE, out.width="100%", fig.alt="Box plots comparing LED usage for participants whose EEG power increased or decreased. Mean LED use was higher in the increase group for occipital alpha with open eyes."}
+knitr::include_graphics("assignment4-figures/figure-2.png")
+```
+
+What I did was take all the participants who showed an increase, meaning they were on the right side of the zero line in Figure 1, and make them one group.
+And I took all the participants who showed a decrease and made them another group.
+I did this separately for each condition.
+
+Importantly, in this study, each of the 20 participants had a unique percentage of LED usage during the treatment.
+So here, each point represents one participant, and the x-axis shows the percentage of LED usage for that participant.
+
+The line inside each box shows the median LED usage.
+To compare the mean LED usage of the two groups, I used Welch's two-sided *t*-test.
+
+Now look at the blue circles on the right, representing occipital alpha with open eyes.
+These are the same 13 participants who showed an increase and the same 7 who showed a decrease in Figure 1.
+As you can see, the mean LED usage was significantly higher for the participants who showed an increase (*p* < .01).
+
+## Figure 3. EEG power before and after treatment
+
+This figure addresses my second main question about individual differences.
+In general, alpha and beta activity can be highly individualized, something like a neural marker or a fingerprint for a participant.
+So I wanted to check whether whoever had higher alpha power before treatment also showed higher alpha power post-treatment, regardless of the change that happened.
+
+```{r figure-3, echo=FALSE, out.width="100%", fig.alt="Pre-treatment and post-treatment EEG power in each condition. The upper right panel shows a correlation of 0.66 for occipital alpha with open eyes."}
+knitr::include_graphics("assignment4-figures/figure-3.png")
+```
+
+Here, the x-axis is the pre-treatment alpha or beta power and the y-axis is the post-treatment power, both on a log~2~ scale.
+I used `group_by()` so I could run a simple Pearson correlation for each of the eight conditions separately.
+
+```{r correlations, eval=FALSE}
+Paired_Data |>
+  group_by(Band, Condition, Region) |>
+  summarize(
+    Correlation = cor(log2(pre), log2(pst), method = "pearson"),
+    .groups = "drop"
+  )
+```
+
+As you can see, there are a few significant correlations.
+For example, if you look again at occipital alpha with open eyes (the blue circles on the upper right), the correlation was *r* = .66 (*p* < .01).
+
+If each participant had exactly the same power value in both recordings, all the points would be on the dashed line.
+What I find interesting here is that although some participants showed an increase and others showed a decrease, those who had higher alpha power before treatment tended to also have higher alpha power after treatment.
+
+# Justifications
+
+I used blue for alpha and red for beta so the two frequency bands could be distinguished across the figures. I kept the same colors in all three figures to make them easier to follow.
+
+I chose to show dot plots in Figures 1 and 2 because I wanted to show all participants, not just a summary of the group. In this way, I could see the data distribution and understand the data in better resolution.
+
+In Figure 3, I chose a scatterplot and a Pearson correlation because I thought it was the best way to examine whether individual differences in power were consistent across the two recordings.
+
+# Summary
+
+To summarize, my data showed that alpha and beta power changed after the LED treatments, although not in a consistent way.
+Even within the same condition, some participants showed an increase and others showed a decrease.
+For occipital alpha with open eyes, the increase was associated with higher LED usage.
+And in some of the conditions, individual differences in power could still be observed across the two recordings.
+
+# Data source
+
+Teicher, M. H., Bolger, E., Garcia, L. C. H., Hafezi, P., Weiser, L. P., McGreenery, C. E., Khan, A., & Ohashi, K. (2023). Bright light therapy and early morning attention, mathematical performance, electroencephalography and brain connectivity in adolescents with morning sleepiness. *PLOS ONE, 18*(8), e0273269. https://doi.org/10.1371/journal.pone.0273269
+
+The EEG recordings come from [S6 Data, eyes open](https://doi.org/10.1371/journal.pone.0273269.s007) and [S7 Data, eyes closed](https://doi.org/10.1371/journal.pone.0273269.s008).

@@ -1,0 +1,10 @@
+/data/
+*.csv
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+Rplots.pdf
+*.html
+*_files/
+*_cache/

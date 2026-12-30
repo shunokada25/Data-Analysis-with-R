@@ -1,0 +1,657 @@
+---
+title: "Assignment1"
+author: "Shun Okada"
+date: "2026-09-15"
+output:
+  html_document:
+    df_print: paged
+    toc: true
+    toc_float:
+      collapsed: false
+      smooth_scroll: true
+    toc_depth: 3
+    number_sections: true
+    theme: readable
+    highlight: tango
+  pdf_document:
+    toc: true
+    toc_depth: '3'
+output_file: "Assignment-1-Shun-Okada"
+editor_options:
+  markdown:
+    wrap: sentence
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Introduction
+
+This is the first assignment in the course "Data Analysis in R" by professor Bryan Keller.
+The goal in this assignment is to demonstrate my abilities in conducting clear and comprehensive documentation for the data set I chose to analyze throughout this course
+
+I chose to analyze electroencephalography (EEG) data from [Teicher et al. (2023)](https://doi.org/10.1371/journal.pone.0273269), published in *PLOS ONE*.
+
+**Note:** I added "df_print: paged" to my YAML header to make the printed descriptives in the HTML document easier to navigate, so the reader can move between pages instead of having all the rows displayed at once. I found this option with the help of ChatGPT.
+
+# Background
+
+## Teicher et al. (2023)
+
+This paper is about how LED light treatment in the morning contributes and enhance attention in 13-18 school students.
+
+In the study the researchers perform many tasks and tests to compare and assess students performance in the function of the use of the LED light treatment.
+
+One of these measurements was recording of scalp portable EEG with 25 channels during resting state before the and after the treatment (both in open and closed eyes resting state).
+
+With this specific data from the paper, I will analyze, and try to answer my research questions for the project.
+
+This research question is more exploratory rather than try to support some kind of hypothesis.
+
+## Background & Motivation
+
+I had a lot of experience working with EEG data, including resting state activity data.
+However this data is located in a lab outside of the United States and out of my reach.
+Therefore, I choose and found data aligned with my previous research interests.
+With this data set I will try and develop my previous questions and continue my explorations in this domain.
+
+The main question in my **previous data** set was if we can identify individual differences (ages 18-52, mean 26.35 +- 6.87) based on their resting state spectral activity, and whether the individual power spectrum is consistent in a one-week test-retest study.
+I found a highly consistent and distinct patterns of power spectrum density (PSD) shape which were extracted from a 1-40 Hz range.
+The differences between subjects and the consistency within subjects were calculated using a specific method of detecting peak frequency.
+
+The motivation to examine and ask about individual differences and how it can be observed through neural signal is interest me as I think that each of us is a unique human being, with unique functional brain.
+And therefore, I supposed that I can find unique neural signature for our specific brain mechanism.
+
+The motivation for my research question for the course's project, is to find more spectral signature in different contexts, data sets, participants and signal processing methods.
+
+# Project Research Question
+
+In the context of the paper I have chosen to work on, I would like to examine if the LED treatment modulated the recorded spectral measures, specifically alpha band and beta band, which were calculated as the mean absolute spectral power in their frequency ranges:
+
+```
+
+- alpha (7.5–14 Hz)
+
+- beta12 (14–30 Hz)
+
+
+```
+
+These are called frequency bands, and each represents a defined range of brain activity frequencies recorded over time (for example, 8 Hz means the brain oscillated 8 times a second). So the alpha frequency band is defined as oscillations between 7.5 and 14 Hz.
+
+Their amplitude indicates how strong the activity is within a particular time frame. This is calculated using the Fast Fourier Transform (FFT), which transforms the signal into the frequency domain, allowing us to compute the average power within each defined frequency range. The dataset I chose consists of the average power values obtained from this computation.
+
+
+I used the frequency bands defined by Teicher et al. (2023).
+The original data set contains also frequncy bands in other frequency ranges but I decided to focus on the main two, alpha and beta. And this is because, usually, in the literature, they are known to play a role in attention.
+
+**Therefore my research question to this data set is:** How the the amplitude (power) of the alpha and beta frequency bands changes before and after the LED treatment, does the change depends on the topographical location of the measures (frontal again occipital regions)?
+
+In addition, I would like to examine whether the changes in the spectral measures amplitude is individualized and unique.
+
+**If I break this question into sub-questions:**
+
+1)  How LED treatment affect alpha and beta frequencies bands' amplitude (power)?
+
+2)  In which brain areas this change is larger (Occipital agains Frontal)?
+
+3)  The change in power is individualized and unique?
+
+4)  There are any differences in these measure between the open eyes and closed eyes condition?
+
+**I predict that:**
+
+1)  LED treatment will affect spectral measures average power band, where I expect that alpha's amplitude will change more in the occipital region, then beta's amplitude. But in the frontal region the amplitude change will be less significant.
+
+2)  In addition I predict that changes will be observed mainly in the closed eyes condition, as in closed eyes usually alpha power is more prominent.
+
+3)  Individualized changes in power will be found, as I predict also high variability in power estimates in general.
+
+# Data set
+
+**EEG Resting state**
+
+The original study's full dataset contains more than just EEG measurements.
+The EEG data also includes additional data from the tasks the subjects performed.
+
+However, because the other data is not relevant to my research question (for example, behavioral data, fMRI data, and more), I saved a CSV of the EEG data during the resting state only.
+
+Each resting-state block (pre- and post intervention) lasts 3 minutes, and each session includes two recordings, one with open eyes and one with closed eyes. The data set contains the average power for each frequency bands across all these 3 minutes.
+
+Lastly as I mentioned before, I am asking only about 2 spectral measures which are the amlpitude (power) of alpha and beta bands, in only two brain regions which are the frintal and occipital regions.
+
+However, the original data set has many pother vairables and values that I don't need for my research question.
+
+Therefore, I will now present all the steps led me to a clean data set contains only the relevant variables for my question.
+
+# Data Organization - Steps
+
+In this part, I will show how I manage the data to create a data frame I can easily use to analyze to answer my research question.
+
+This part includes several steps, and for each step I will explain what I did or transformed, why, and show how I did it with code chunks.
+
+The goal is to make the EEG dataframe ready, convenient, and efficient to use for further analyses and inferences.
+
+## Step 1 - Initializing
+
+I used the two EEG files that Teicher et al. (2023) published with their paper. The code downloads them on the first run and loads them from the local data folder on later runs.
+
+```{r, message=FALSE}
+# Read the two EEG supplements from Teicher et al. (2023).
+library(tidyverse)
+
+# Keep a local copy so subsequent runs can work offline.
+dir.create("data", showWarnings = FALSE)
+plos_url <- "https://journals.plos.org/plosone/article/file?type=supplementary&id=10.1371/journal.pone.0273269."
+if (!file.exists("data/EEGOPEN.csv")) {
+  download.file(paste0(plos_url, "s007"), "data/EEGOPEN.csv", mode = "wb")
+}
+if (!file.exists("data/EEGCLOSED.csv")) {
+  download.file(paste0(plos_url, "s008"), "data/EEGCLOSED.csv", mode = "wb")
+}
+
+Eyes_Closed_Data <- read_csv("data/EEGCLOSED.csv")
+Eyes_Open_Data <- read_csv("data/EEGOPEN.csv")
+```
+
+## Step 2 - Inspection
+
+During the exploration and observation of the data I have noticed that there are sample differences between the closed eyes condition and the open eyes condition, therefore I have checked the differences in samples as follows:
+
+```{r}
+# Shows that there are difference in samples between eyes closed and open:
+Eyes_Closed_Data |>
+  group_by (Status) |>
+  summarize(grp_size=n())
+
+Eyes_Open_Data |>
+  group_by (Status) |>
+  summarize(grp_size=n())
+```
+
+Notice that in the open eyes conditions there a are 2 missing samples from the pre treatment, and 2 missing samples from the pst treatment.
+
+## Step 3 - Inspection
+
+After loading the data, I created a new data frame where the samples arranged by sessions where all pre LED treatment sessions comes first and then all the post LED treatment comes after.
+
+In this way the data will be organized in a more convenient way to compare between the sessions.
+
+Also in this way I could examine who are the missing samples from the open eyes condition.
+I figure that it's 2 participant who don't have a recording at all for this condition, but have the closed eyes condition recorded.
+
+```{r}
+# Data is arranged so all samples from pre treatment are first and then sampled after comes least
+Eyes_Closed_By_Sessions <- Eyes_Closed_Data |> arrange(Status)
+Eyes_Open_By_Sessions <- Eyes_Open_Data |> arrange(Status)
+```
+
+## Step 4 - Clean
+
+In the data set there were a few variables I don't need for answering my research question and for the analysis.
+Therefore, I decided to remove them to have a neat data frame to work with.
+
+The variables were:
+
+1) Computation of ratios between beta band and theta band.
+2) All the frequency bands that are not alpha (7.5-14 Hz) or Beta12 (14-30 Hz)
+3) Computations of theta-beta ratios.
+
+The other variable I removed was Per_Use2 which have the **exact** same values as the variable Per_Use.
+This variable is the percentage of the usage of the LED treatment in the 3 weeks treatment.
+
+I first checked the variables names and their order by doing (I used now max just for the example but in the R script I printed all of them):
+```{r}
+print(names(Eyes_Open_By_Sessions), max = 15)
+```
+
+And then found all the variables names I didn't want to include.
+
+I created a new data frame containing only the relevant variables, both for open and closed eyes conditions:
+```{r}
+# Omitting the irrelevant variables I don't need for my research question
+Relevant_Variables_Eyes_Closed <- Eyes_Closed_By_Sessions |>
+  select(!c(Delta_Fp1:Theta_O2, Beta1_Fp1:Overall_beta_theta, Per_Use2))
+
+Relevant_Variables_Eyes_Open <- Eyes_Open_By_Sessions |>
+  select(!c(Delta_Fp1:Theta_O2, Beta1_Fp1:Overall_beta_theta, Per_Use2))
+```
+
+
+And to visually check I removed what I intended to remove I checked again the names:
+```{r}
+names(Relevant_Variables_Eyes_Closed)
+
+names(Relevant_Variables_Eyes_Open)
+```
+And as can be seen, only the variables of the alpha and beta12 frequency bands remained.
+Note that there were also variables called beta1 and beta2. However, beta12 is the frequency range that interested me (14-30 Hz).
+
+
+## Step 5 - Clean
+
+I'm not interested in spatial resolution of a single electrode, and as can be seen in the remaining variables names, there is a power value for each EEG channel.
+
+Instead, I'm interested in the overall spatial resolution of a region, like the frontal or occipital areas, rather than specific electrodes such as Fz or O2.
+
+My goal is to combine the power bands from the same scalp area and calculate one average value for that region using the relevant electrodes.
+
+For example, to view all the electrodes in the EEG layout, I will use the names of the electrodes from one power band.
+
+This helps me see which electrodes are included.
+The names of the electrodes are the same for all power bands.
+
+```{r}
+
+Relevant_Variables_Eyes_Closed |>
+  select(starts_with("Alpha")) |>
+  names()
+```
+
+This helps me to manually classify which electrode relates to which scalp area.
+Every electrode starts with the letter "F" is related to frontal regions, and O for occipital.
+
+
+Then I mutate to create region-based variables, where each region power estimated is the average power across all relevant electrodes.
+
+First for the closed eyes condition:
+```{r}
+# Now I can combine channles for a region
+Relevant_Variables_Eyes_Closed <- Relevant_Variables_Eyes_Closed |>
+  mutate(
+
+    # Alpha
+    Frontal_Alpha = (Alpha_Fp1 + Alpha_Fp2 + Alpha_F7 + Alpha_F3 +
+                       Alpha_Fz + Alpha_F4 + Alpha_F8) / 7,
+    Occipital_Alpha = (Alpha_O1 + Alpha_O2) / 2,
+
+    # Beta12
+    Frontal_Beta12 = (Beta12_Fp1 + Beta12_Fp2 + Beta12_F7 + Beta12_F3 +
+                        Beta12_Fz + Beta12_F4 + Beta12_F8) / 7,
+    Occipital_Beta12 = (Beta12_O1 + Beta12_O2) / 2
+  )
+```
+
+And then to the open eyes condition:
+```{r}
+# Now I can combine channles for a region
+Relevant_Variables_Eyes_Open <- Relevant_Variables_Eyes_Open |>
+  mutate(
+
+    # Alpha
+    Frontal_Alpha = (Alpha_Fp1 + Alpha_Fp2 + Alpha_F7 + Alpha_F3 +
+                       Alpha_Fz + Alpha_F4 + Alpha_F8) / 7,
+    Occipital_Alpha = (Alpha_O1 + Alpha_O2) / 2,
+
+    # Beta12
+    Frontal_Beta12 = (Beta12_Fp1 + Beta12_Fp2 + Beta12_F7 + Beta12_F3 +
+                        Beta12_Fz + Beta12_F4 + Beta12_F8) / 7,
+    Occipital_Beta12 = (Beta12_O1 + Beta12_O2) / 2
+  )
+```
+
+So for example the frontal region consist of 7 electrodes while the occipital area consist of only 2 electrodes.
+
+After this, I removed all the variables of the single electrodes as I don't need them anymore.
+To do this I removed all variables that starts with the bands name because the format of the variable were "Band_Electrode":
+
+```{r}
+# And to remove now all the variables of the electrodes that I dont need anymore
+Relevant_Variables_Eyes_Closed <- Relevant_Variables_Eyes_Closed |>
+  select(!c(starts_with("Alpha_"),
+            starts_with("Beta12_")))
+
+# And the same for Open eyes condition
+Relevant_Variables_Eyes_Open <- Relevant_Variables_Eyes_Open |>
+  select(!c(starts_with("Alpha_"),
+            starts_with("Beta12_")))
+```
+
+
+Eventually, I ended up with cleaner datasets for both Open eyes and Closed eyes, containing only the variables relevant to my research question.
+```{r}
+names(Relevant_Variables_Eyes_Closed)
+
+names(Relevant_Variables_Eyes_Open)
+```
+
+## Step 6 - Join
+
+In this step, I joined the datasets to create a data frame containing both eyes-open and eyes-closed conditions.
+
+Because the number of samples differs between these conditions (see section 2), I used a full_join and then omitted entire rows with NA values using drop_na().
+
+I do not need these rows s I don't want participants that have only one eyes condition, I want each participant to have both.
+This dropped all rows of participants that has only one condition documented (Eyes open or Closed).
+
+After using the drop_na I remained with total of 20 participants that have both eyes open and closed recording (it was reduced from 22 participant to 20 participants).
+
+Importantly, I deselected the Per_Use variable, as this needs to be kept as it is, as it is the same for both closed and open conditions.
+
+```{r}
+# Join Eyes Closed and Open dataset to create a joined dataframe
+# dropping na so only samples that have both eyes closed and eyes open will remain
+Closed_and_Open_Combined <- Relevant_Variables_Eyes_Closed |>
+  full_join(Relevant_Variables_Eyes_Open |> select(-Per_Use),
+            by = c("SUBJ", "Status"),
+            suffix = c("_Closed", "_Open")) |>
+  drop_na()
+```
+
+This data frame is important to later answer the 4th sub-question by examining differences between eyes-open and eyes-closed conditions.
+
+Arranging both eyes open and eyes closed in one data frame making the comparison between them to be easier later in the analysis.
+
+## Step 7 - Long_Data
+
+Here, I create a long-format dataframe for all relevant variables.
+As variables in the dataframe defined in this structure, region_band_condition, e.g., Frontal_Alpha_Closed I can pivot them to 3 separate names.
+1) Region 2) Band 3 Condition
+
+```{r}
+# Pivot to make long format of the Closed_and_Open_Combined
+Long_Data <- Closed_and_Open_Combined |>
+  pivot_longer(cols = Frontal_Alpha_Closed:Occipital_Beta12_Open,
+                names_to = c("Region", "Band", "Condition"),
+                names_sep = "_",
+                values_to = "Power")
+```
+
+That makes a long format, which is easier to work with to compare all these conditions with one another
+
+## Step 8 - Long_Data
+
+The variable for beta until now called Beta12, because this is how it being distinguished in the original dataset from other beta definitions. But since I am using for this project only the 14-30 Hz range, there is no any need in distinguishing beta from other betas. so I mutated it to be just "Beta".
+```{r}
+# Just for convenient, I changes the name for Beta12 to be just Beta
+Long_Data <- Long_Data |>
+  mutate(
+    Band = recode(Band,
+                  "Beta12" = "Beta"))
+```
+
+
+```{r}
+# Save the cleaned data for Assignments 2–4.
+write.csv(Long_Data, "data/Long_Data.csv", row.names = FALSE)
+```
+
+## Step 9 - Wide Data
+
+However, because I also want to examine pre-post treatment changes in each sample (e.g., a sample can be Alpha power with closed eyes in the frontal region for subject 1), I also need a wide data frame.
+
+In addition, I'm interested in differences between the closed and open conditions.
+Therefore, I pivoted wider to create columns with the structure of the values for Condition_Status.
+
+For this I created another data frame called Wide_Data_Ordered (and defining 2 decimal numbers):
+
+```{r}
+# Wide Data
+Wide_Data <- Long_Data |>
+  select(SUBJ, Per_Use, Region, Band, Condition, Status, Power) |>
+  mutate(Power = round(Power, 2)) |>
+  pivot_wider(
+    names_from = c(Condition, Status),
+    values_from = Power)
+```
+
+
+# EEG data descriptive
+
+This is to show the Mean with standard deviations
+In this section, I will present the descriptive statistics of my data.
+
+Although I created both wide and long formats, I found that it is more convenient to work with the long format for calculating and presenting these descriptive statistics.
+
+First I wanted to show the mean and the standard deviation for each condition across the participants:
+I did not use
+```{r, eval=FALSE}
+na.rm = TRUE
+```
+As I am know for sure that there are no NA values in my data frame at all.
+
+
+```{r, eval=FALSE}
+# Mean (SD)
+Mean_SD_Long <- Long_Data |>
+  group_by(Region, Band, Condition, Status) |>
+  summarize(
+    across(
+      .col = Power,
+      .fns = ~ paste0(
+        round(mean(.x), 2),
+        " (",
+        round(sd(.x), 2),
+        ")"
+      )
+    ),
+    N = n()
+  )
+
+
+# Median [Minimum - Maximum]
+Median_Min_Max_Long <- Long_Data |>
+  group_by(Region, Band, Condition, Status) |>
+  summarize(
+    across(
+      .col = Power,
+      .fns = ~ paste0(
+        round(median(.x), 2),
+        " [",
+        round(min(.x), 2),
+        "-",
+        round(max(.x), 2),
+        "]"
+
+      )
+    ),
+    N = n()
+  )
+
+
+# Descpriptives for the LED usage
+LED_Usage_Long <- Long_Data |>
+  distinct(SUBJ, Per_Use) |>
+  summarize(
+    across(
+      .cols = Per_Use,
+      .fns = ~ paste0(
+        round(mean(.x), 2),
+        " (",
+        round(sd(.x), 2),
+        ")"
+      )
+    ),
+    N = n()
+  )
+
+
+All_Descriptives_Long <- bind_rows(
+  "Mean_SD" = Mean_SD_Long,
+  "Median [Min-Max]" = Median_Min_Max_Long,
+  "LED Usage" = LED_Usage_Long
+)
+```
+```{r, include=FALSE}
+# Mean (SD)
+Mean_SD_Long <- Long_Data |>
+  group_by(Region, Band, Condition, Status) |>
+  summarize(
+    across(
+      .col = Power,
+      .fns = ~ paste0(
+        round(mean(.x), 2),
+        " (",
+        round(sd(.x), 2),
+        ")"
+      )
+    ),
+    N = n()
+  )
+
+
+# Median [Minimum - Maximum]
+Median_Min_Max_Long <- Long_Data |>
+  group_by(Region, Band, Condition, Status) |>
+  summarize(
+    across(
+      .col = Power,
+      .fns = ~ paste0(
+        round(median(.x), 2),
+        " [",
+        round(min(.x), 2),
+        "-",
+        round(max(.x), 2),
+        "]"
+
+      )
+    ),
+    N = n()
+  )
+
+
+# Descpriptives for the LED usage
+LED_Usage_Long <- Long_Data |>
+  distinct(SUBJ, Per_Use) |>
+  summarize(
+    across(
+      .cols = Per_Use,
+      .fns = ~ paste0(
+        round(mean(.x), 2),
+        " (",
+        round(sd(.x), 2),
+        ")"
+      )
+    ),
+    N = n()
+  )
+
+```
+
+
+As we learned in class, I decided to organize the descriptive statistics by adding separate header rows for each type of summary: Mean (SD), Median [Min-Max], and LED usage.
+```{r, eval=FALSE}
+# Just to make a row as a "header" for the Mean:
+Mean_SD_Long_2 <- Mean_SD_Long |>
+  ungroup() |>
+  mutate(
+    variable = paste0("\u00A0\u00A0\u00A0", Region, " ", Band)
+  ) |>
+  select(variable, Condition, Status, Power, N) |>
+  pivot_wider(
+    names_from = c(Condition, Status),
+    values_from = Power
+  ) |>
+  add_row(
+    variable = "Mean (SD)",
+    .before = 1
+  )
+
+
+# Just to make a row as a "header" for the Median:
+Median_Min_Max_Long_2 <- Median_Min_Max_Long |>
+  ungroup() |>
+  mutate(
+    variable = paste0("\u00A0\u00A0\u00A0", Region, " ", Band)
+  ) |>
+  select(variable, Condition, Status, Power, N) |>
+  pivot_wider(
+    names_from = c(Condition, Status),
+    values_from = Power
+  ) |>
+  add_row(
+    variable = "Median Min Max",
+    .before = 1
+  )
+
+
+# Just to make a row as a "header" for the LED:
+LED_Usage_Long_2 <- LED_Usage_Long |>
+  mutate(
+    variable = paste0("\u00A0\u00A0\u00A0", "Mean (SD)")
+  ) |>
+  select(variable, Per_Use, N) |>
+  add_row(
+    variable = "LED Usage",
+    .before = 1
+  )
+```
+
+```{r, include=FALSE}
+# Just to make a row as a "header" for the Mean:
+Mean_SD_Long_2 <- Mean_SD_Long |>
+  ungroup() |>
+  mutate(
+    variable = paste0("\u00A0\u00A0\u00A0", Region, " ", Band)
+  ) |>
+  select(variable, Condition, Status, Power, N) |>
+  pivot_wider(
+    names_from = c(Condition, Status),
+    values_from = Power
+  ) |>
+  add_row(
+    variable = "Mean (SD)",
+    .before = 1
+  )
+
+
+# Just to make a row as a "header" for the Median:
+Median_Min_Max_Long_2 <- Median_Min_Max_Long |>
+  ungroup() |>
+  mutate(
+    variable = paste0("\u00A0\u00A0\u00A0", Region, " ", Band)
+  ) |>
+  select(variable, Condition, Status, Power, N) |>
+  pivot_wider(
+    names_from = c(Condition, Status),
+    values_from = Power
+  ) |>
+  add_row(
+    variable = "Median Min Max",
+    .before = 1
+  )
+
+
+# Just to make a row as a "header" for the LED:
+LED_Usage_Long_2 <- LED_Usage_Long |>
+  mutate(
+    variable = paste0("\u00A0\u00A0\u00A0", "Mean (SD)")
+  ) |>
+  select(variable, Per_Use, N) |>
+  add_row(
+    variable = "LED Usage",
+    .before = 1
+  )
+```
+
+I combined all the descriptive statistics into one table using bind_rows.
+
+Since some columns are not relevant for every row, I replaced the resulting NA values with empty cells to make the final table clearer and easier to interpret.
+```{r}
+All_Descriptives_Long <- bind_rows(
+  "Mean_SD" = Mean_SD_Long_2,
+  "Median [Min-Max]" = Median_Min_Max_Long_2,
+  "LED Usage" = LED_Usage_Long_2
+) |>
+  mutate(N = as.character(N)) |>
+  replace_na(list(
+    Closed_pre = "",
+    Closed_pst = "",
+    Open_pre = "",
+    Open_pst = "",
+    Per_Use = "",
+    N = ""
+  ))
+```
+
+And this is the descriptive printed from the long format:
+```{r}
+All_Descriptives_Long
+```
+
+# Data source
+
+Teicher, M. H., Bolger, E., Garcia, L. C. H., Hafezi, P., Weiser, L. P., McGreenery, C. E., Khan, A., & Ohashi, K. (2023). Bright light therapy and early morning attention, mathematical performance, electroencephalography and brain connectivity in adolescents with morning sleepiness. *PLOS ONE, 18*(8), e0273269. https://doi.org/10.1371/journal.pone.0273269
+
+The EEG recordings come from [S6 Data, eyes open](https://doi.org/10.1371/journal.pone.0273269.s007) and [S7 Data, eyes closed](https://doi.org/10.1371/journal.pone.0273269.s008).
